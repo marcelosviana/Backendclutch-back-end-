@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard TCC - Monitoramento LoL</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #121212; color: #ffffff; margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #e53935; padding-bottom: 10px; }
+        h1 { margin: 0; color: #e53935; }
+        p { color: #aaaaaa; }
+        .dashboard-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        .card { background-color: #1e1e1e; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        .status-box { text-align: center; margin-bottom: 20px; }
+        .status-box h2 { margin: 0; font-size: 2.5rem; color: #4caf50; }
+        .status-box span { color: #888; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Monitoramento Fisiológico - League of Legends</h1>
+        <p>Validação SITL (Software-in-the-Loop) - Node.js + SQLite</p>
+    </header>
+
+    <div class="status-box">
+        <h2>BPM: <span id="bpmAtual" style="color: #fff;">--</span></h2>
+        <span id="eventoAtual">Aguardando dados...</span>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="card">
+            <h3>Gráfico de Estresse Cardíaco (KDA / BPM)</h3>
+            <canvas id="graficoBpm"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Configuração inicial do Gráfico
+    const ctx = document.getElementById('graficoBpm').getContext('2d');
+    const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [], // Linha do tempo
+            datasets: [{
+                label: 'BPM do Jogador',
+                data: [], // Valores do coração
+                borderColor: '#e53935',
+                backgroundColor: 'rgba(229, 57, 53, 0.2)',
+                borderWidth: 2,
+                pointRadius: 5,
+                tension: 0.3 // Deixa a linha suave
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: false, min: 60, max: 150 }
+            }
+        }
+    });
+
+    // Função que busca os dados na nossa API Node.js
+    async function buscarDadosDaAPI() {
+        try {
+            const resposta = await fetch('http://localhost:3000/api/bpm/historico');
+            const dados = await resposta.json();
+
+            if (dados.length > 0) {
+                // Atualiza o gráfico limpando e preenchendo de novo
+                chart.data.labels = [];
+                chart.data.datasets[0].data = [];
+
+                dados.forEach(registro => {
+                    // Pega só a hora e minuto do timestamp para ficar bonito
+                    const hora = new Date(registro.timestamp).toLocaleTimeString();
+                    
+                    chart.data.labels.push(hora);
+                    chart.data.datasets[0].data.push(registro.bpm);
+                });
+                
+                chart.update();
+
+                // Atualiza os números em destaque no topo da tela
+                const ultimoDado = dados[dados.length - 1];
+                document.getElementById('bpmAtual').innerText = ultimoDado.bpm;
+                document.getElementById('eventoAtual').innerText = `Último Evento: ${ultimoDado.evento}`;
+            }
+        } catch (erro) {
+            console.error("Erro ao buscar dados do back-end:", erro);
+        }
+    }
+
+    // Faz a página perguntar para a API se tem dado novo a cada 2 segundos
+    setInterval(buscarDadosDaAPI, 2000);
+    buscarDadosDaAPI(); // Roda a primeira vez imediatamente
+</script>
+
+</body>
+</html>
